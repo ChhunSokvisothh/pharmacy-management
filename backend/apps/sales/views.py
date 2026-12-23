@@ -2,6 +2,7 @@ import uuid
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.db.models import F
 from django.utils import timezone
 from rest_framework import status
@@ -12,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.catalog.models import Product
 from apps.catalog.permissions import AuthenticatedOrLocalDevelopment
+from apps.purchasing.models import StockBatch
 from .models import Sale, SaleItem, StockMovement
 from .serializers import CheckoutSerializer
 
@@ -52,6 +54,14 @@ class CheckoutView(APIView):
                 quantity = item["quantity"]
                 if product.stock_quantity < quantity:
                     raise ValidationError({"stock": f"Insufficient stock for {product.name}. Available: {product.stock_quantity}."})
+                if product.track_expiry:
+                    eligible = StockBatch.objects.select_for_update().filter(
+                        product=product, quantity_remaining__gt=0
+                    ).filter(Q(expiry_date__isnull=True) | Q(expiry_date__gte=timezone.localdate()))
+                    has_batches = StockBatch.objects.filter(product=product).exists()
+                    batch_total = sum((batch.quantity_remaining for batch in eligible), Decimal("0"))
+                    if has_batches and batch_total < quantity:
+                        raise ValidationError({"stock": f"Not enough unexpired batch stock for {product.name}. Available: {batch_total}."})
                 price = product.prices.filter(currency=data["currency"]).first()
                 if price is None:
                     raise ValidationError({"price": f"{product.name} has no {data['currency']} selling price."})
@@ -84,6 +94,22 @@ class CheckoutView(APIView):
                     sale=sale, product=product, product_name=product.name, unit=product.unit,
                     quantity=quantity, unit_price=unit_price, line_total=line_total,
                 )
+                if product.track_expiry:
+                    batches = list(
+                        StockBatch.objects.select_for_update().filter(
+                            product=product, quantity_remaining__gt=0
+                        ).filter(
+                            Q(expiry_date__isnull=True) | Q(expiry_date__gte=timezone.localdate())
+                        ).order_by(F("expiry_date").asc(nulls_last=True), "received_at")
+                    )
+                    remaining = quantity
+                    for batch in batches:
+                        if remaining <= 0:
+                            break
+                        taken = min(batch.quantity_remaining, remaining)
+                        batch.quantity_remaining = F("quantity_remaining") - taken
+                        batch.save(update_fields=["quantity_remaining"])
+                        remaining -= taken
                 StockMovement.objects.create(
                     product=product, movement_type="sale", quantity_delta=-quantity,
                     quantity_after=product.stock_quantity, reference=sale.receipt_number,
