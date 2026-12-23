@@ -2,7 +2,7 @@ import csv
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, F, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
@@ -76,11 +76,13 @@ class ReportsOverviewView(APIView):
         top_products = ranked_products
 
         purchases = Purchase.objects.filter(received_at__date__gte=start, received_at__date__lte=end)
-        purchase_rows = list(purchases.values("subtotal", "exchange_rate_to_usd"))
-        purchase_spend_usd = sum(
-            (row["subtotal"] / row["exchange_rate_to_usd"] for row in purchase_rows),
-            Decimal("0"),
-        ).quantize(Decimal("0.01"))
+        purchase_spend_usd = purchases.aggregate(
+            total=Sum(ExpressionWrapper(
+                F("subtotal") / F("exchange_rate_to_usd"),
+                output_field=DecimalField(max_digits=20, decimal_places=4),
+            ))
+        )["total"] or Decimal("0")
+        purchase_spend_usd = purchase_spend_usd.quantize(Decimal("0.01"))
 
         today = timezone.localdate()
         active_products = Product.objects.filter(is_active=True)
@@ -88,10 +90,13 @@ class ReportsOverviewView(APIView):
         batches = StockBatch.objects.filter(quantity_remaining__gt=0, expiry_date__isnull=False)
         expired_batches = batches.filter(expiry_date__lt=today)
         expiring_batches = batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=90))
-        stock_value = sum(
-            (p.stock_quantity * p.average_cost_usd for p in active_products.only("stock_quantity", "average_cost_usd")),
-            Decimal("0"),
-        ).quantize(Decimal("0.01"))
+        stock_value = active_products.aggregate(
+            total=Sum(ExpressionWrapper(
+                F("stock_quantity") * F("average_cost_usd"),
+                output_field=DecimalField(max_digits=26, decimal_places=4),
+            ))
+        )["total"] or Decimal("0")
+        stock_value = stock_value.quantize(Decimal("0.01"))
 
         return Response({
             "period": {"start_date": start.isoformat(), "end_date": end.isoformat()},
