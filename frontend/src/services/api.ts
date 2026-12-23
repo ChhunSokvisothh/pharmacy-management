@@ -60,7 +60,7 @@ export type HealthResponse = { status: "ok" };
 export function getApiHealth() { return apiRequest<HealthResponse>("health/"); }
 
 export async function apiDownload(path: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/${path.replace(/^\\//, "")}`, {
+  const response = await fetch(`${API_BASE_URL}/${path.replace(/^\//, "")}`, {
     credentials: "include",
     headers: { Accept: "text/csv" },
   });
