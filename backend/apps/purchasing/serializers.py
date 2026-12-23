@@ -28,9 +28,6 @@ class PurchaseCreateSerializer(serializers.Serializer):
     items = PurchaseItemInputSerializer(many=True, allow_empty=False)
 
     def validate(self, attrs):
-        ids = [line["product_id"] for line in attrs["items"]]
-        if len(ids) != len(set(ids)):
-            raise serializers.ValidationError({"items": "Each product can appear only once per purchase. Combine its quantity."})
         if attrs["currency"] == "USD":
             attrs["exchange_rate_to_usd"] = 1
         return attrs
