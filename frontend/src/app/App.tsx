@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowDownToLine, BarChart3, ChevronDown, CircleHelp,
@@ -276,6 +276,7 @@ function PointOfSale() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<CompletedSale | null>(null);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -311,15 +312,21 @@ function PointOfSale() {
     if (!cart.length) { setError("Add at least one product to the sale."); return; }
     if (Number(amountPaid) < total) { setError("Amount received is less than the total."); return; }
     setSaving(true);
+    const payload = {
+      currency, payment_method: paymentMethod, amount_paid: amountPaid,
+      items: cart.map(line => ({ product_id: line.product.id, quantity: line.quantity })),
+    };
+    const signature = JSON.stringify(payload);
+    if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
+      idempotencyRef.current = { signature, key: crypto.randomUUID() };
+    }
     try {
       const sale = await apiRequest<CompletedSale>("sales/checkout/", {
         method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: {
-          currency, payment_method: paymentMethod, amount_paid: amountPaid,
-          items: cart.map(line => ({ product_id: line.product.id, quantity: line.quantity })),
-        },
+        headers: { "Idempotency-Key": idempotencyRef.current.key },
+        body: payload,
       });
+      idempotencyRef.current = null;
       setReceipt(sale);
       setCart([]);
       setAmountPaid("");
