@@ -6,16 +6,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#202923",
-        muted: "#6e786f",
-        line: "#e6eae5",
-        canvas: "#f7f8f6",
+        ink: "#203032",
+        muted: "#6c7b7c",
+        line: "#e1eae8",
+        canvas: "#f5f9f8",
         brand: {
-          50: "#eef5ef",
-          100: "#dcebdd",
-          600: "#39744c",
-          700: "#2e603e",
-          800: "#244d32"
+          50: "#eaf7f6",
+          100: "#d2eeec",
+          600: "#168f91",
+          700: "#117b7e",
+          800: "#0d6265"
         }
       },
       fontFamily: {
