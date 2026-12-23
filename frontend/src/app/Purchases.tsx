@@ -39,12 +39,14 @@ export default function Purchases() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [supplierPage, productPage, purchasePage] = await Promise.all([
+      const [supplierPage, productPage, purchasePage, settings] = await Promise.all([
         apiRequest<Page<Supplier>>("suppliers/?page_size=100&active=true"),
         apiRequest<Page<Product>>("products/?page_size=100&active=true"),
         apiRequest<Page<Purchase>>("purchases/?page_size=50"),
+        apiRequest<{ default_currency: "USD" | "KHR"; khr_per_usd: string }>("settings/pharmacy/"),
       ]);
       setSuppliers(supplierPage.results); setProducts(productPage.results); setPurchases(purchasePage.results);
+      setCurrency(settings.default_currency); setRate(settings.khr_per_usd);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load purchasing data."); }
     finally { setLoading(false); }
   }, []);
