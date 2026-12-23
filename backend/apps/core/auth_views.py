@@ -43,7 +43,9 @@ class LoginView(APIView):
 
         login(request, user)
         request.session.set_expiry(settings.SESSION_COOKIE_AGE)
-        return Response(self.user_payload(user))
+        payload = self.user_payload(user)
+        payload["csrfToken"] = get_token(request)
+        return Response(payload)
 
     @staticmethod
     def user_payload(user):
