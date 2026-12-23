@@ -51,8 +51,8 @@ class Product(models.Model):
             models.UniqueConstraint(fields=["barcode"], condition=~models.Q(barcode=""), name="catalog_unique_nonempty_barcode"),
         ]
         indexes = [
-            models.Index(fields=["name"]),
-            models.Index(fields=["is_active", "stock_quantity"]),
+            models.Index(fields=["name"], name="catalog_pro_name_4d6d7a_idx"),
+            models.Index(fields=["is_active", "stock_quantity"], name="catalog_pro_is_acti_2f4a8c_idx"),
         ]
 
     def __str__(self):
