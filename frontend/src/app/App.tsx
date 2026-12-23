@@ -4,7 +4,7 @@ import {
   ArrowDownToLine, BarChart3, ChevronDown, CircleHelp,
   Languages, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingCart, Store, X, Pencil, RefreshCw,
-  AlertCircle, Check, Tag,
+  AlertCircle, Check, Tag, Trash2, Minus, PlusCircle,
 } from "lucide-react";
 import { apiRequest, ApiError } from "../services/api";
 
@@ -257,6 +257,116 @@ function Inventory() {
   );
 }
 
+
+type CartLine = { product: Product; quantity: number };
+type CompletedSale = {
+  id: string; receipt_number: string; currency: "USD" | "KHR"; total: string;
+  amount_paid: string; change_amount: string; payment_method: string;
+  created_at: string; items: { product_name: string; quantity: string; unit: string; unit_price: string; line_total: string }[];
+};
+
+function PointOfSale() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [search, setSearch] = useState("");
+  const [currency, setCurrency] = useState<"USD" | "KHR">("USD");
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [amountPaid, setAmountPaid] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState<CompletedSale | null>(null);
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await apiRequest<Page<Product>>("products/?page_size=100&active=true");
+      setProducts(page.results);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load products.");
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void loadProducts(); }, [loadProducts]);
+
+  const priceOf = (product: Product) => product.prices.find(p => p.currency === currency)?.selling_price;
+  const add = (product: Product) => {
+    setError("");
+    if (!priceOf(product)) { setError(`${product.name} has no ${currency} price set.`); return; }
+    setCart(current => {
+      const found = current.find(line => line.product.id === product.id);
+      if (found) return current.map(line => line.product.id === product.id ? { ...line, quantity: Math.min(Number(product.stock_quantity), line.quantity + 1) } : line);
+      return [...current, { product, quantity: 1 }];
+    });
+  };
+  const setQuantity = (id: string, quantity: number) => {
+    const product = products.find(p => p.id === id);
+    if (!product) return;
+    setCart(current => quantity <= 0 ? current.filter(line => line.product.id !== id) : current.map(line => line.product.id === id ? { ...line, quantity: Math.min(quantity, Number(product.stock_quantity)) } : line));
+  };
+  const total = cart.reduce((sum, line) => sum + Number(priceOf(line.product) ?? 0) * line.quantity, 0);
+  const visible = products.filter(p => [p.name, p.generic_name, p.barcode].join(" ").toLowerCase().includes(search.toLowerCase()));
+
+  const checkout = async () => {
+    setError("");
+    if (!cart.length) { setError("Add at least one product to the sale."); return; }
+    if (Number(amountPaid) < total) { setError("Amount received is less than the total."); return; }
+    setSaving(true);
+    try {
+      const sale = await apiRequest<CompletedSale>("sales/checkout/", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: {
+          currency, payment_method: paymentMethod, amount_paid: amountPaid,
+          items: cart.map(line => ({ product_id: line.product.id, quantity: line.quantity })),
+        },
+      });
+      setReceipt(sale);
+      setCart([]);
+      setAmountPaid("");
+      await loadProducts();
+    } catch (err) {
+      setError(err instanceof ApiError && typeof err.payload === "object" && err.payload !== null
+        ? Object.values(err.payload as Record<string, unknown>).flat().join(" ")
+        : err instanceof Error ? err.message : "Checkout failed.");
+      await loadProducts();
+    } finally { setSaving(false); }
+  };
+
+  if (receipt) return <section className="mx-auto max-w-xl rounded-xl border border-line bg-white p-6">
+    <div className="text-center"><div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-800"><Check size={22}/></div><h1 className="mt-3 text-xl font-semibold">Sale completed</h1><p className="mt-1 text-sm text-muted">Receipt {receipt.receipt_number}</p></div>
+    <div className="my-5 divide-y divide-line border-y border-line">{receipt.items.map((item,i)=><div key={i} className="flex justify-between gap-4 py-3 text-sm"><div><p className="font-medium">{item.product_name}</p><p className="text-xs text-muted">{item.quantity} × {money(item.unit_price,receipt.currency)}</p></div><span>{money(item.line_total,receipt.currency)}</span></div>)}</div>
+    <div className="space-y-2 text-sm"><div className="flex justify-between"><span className="text-muted">Total</span><strong>{money(receipt.total,receipt.currency)}</strong></div><div className="flex justify-between"><span className="text-muted">Paid</span><span>{money(receipt.amount_paid,receipt.currency)}</span></div><div className="flex justify-between"><span className="text-muted">Change</span><strong>{money(receipt.change_amount,receipt.currency)}</strong></div><div className="flex justify-between"><span className="text-muted">Payment</span><span className="capitalize">{receipt.payment_method.replace("_"," ")}</span></div></div>
+    <div className="mt-6 flex gap-2"><button onClick={() => window.print()} className="h-10 flex-1 rounded-lg border border-line text-sm">Print receipt</button><button onClick={() => setReceipt(null)} className="h-10 flex-1 rounded-lg bg-brand-700 text-sm font-medium text-white">New sale</button></div>
+  </section>;
+
+  return <div className="space-y-5">
+    <div><p className="text-sm text-muted">Create a sale and record payment</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Point of sale</h1></div>
+    {error && <div className="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><AlertCircle size={16}/>{error}</div>}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <section className="overflow-hidden rounded-xl border border-line bg-white">
+        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row"><input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search product name, generic name or scan barcode" className="h-10 min-w-0 flex-1 rounded-lg border-line bg-canvas text-sm"/><select value={currency} onChange={e=>setCurrency(e.target.value as "USD"|"KHR")} className="h-10 rounded-lg border-line text-sm"><option value="USD">USD ($)</option><option value="KHR">KHR (៛)</option></select></div>
+        <div className="max-h-[65vh] overflow-y-auto divide-y divide-line">
+          {loading ? <p className="p-8 text-center text-sm text-muted">Loading products…</p> : visible.map(product=><div key={product.id} className="flex items-center gap-3 px-4 py-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="mt-0.5 text-xs text-muted">{product.generic_name || product.category_name || product.unit} · {Number(product.stock_quantity)} {product.unit} available</p></div><div className="text-right"><p className="text-sm font-medium">{money(priceOf(product),currency)}</p><button onClick={()=>add(product)} disabled={Number(product.stock_quantity)<=0 || !priceOf(product)} className="mt-1 text-xs font-medium text-brand-700 disabled:text-muted">Add to sale</button></div></div>)}
+          {!loading && !visible.length && <p className="p-8 text-center text-sm text-muted">No matching products.</p>}
+        </div>
+      </section>
+      <section className="h-fit overflow-hidden rounded-xl border border-line bg-white">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3"><h2 className="text-sm font-semibold">Current sale</h2><span className="text-xs text-muted">{cart.length} items</span></div>
+        <div className="max-h-[35vh] divide-y divide-line overflow-y-auto">
+          {!cart.length ? <p className="px-4 py-10 text-center text-sm text-muted">Add products to begin.</p> : cart.map(line=><div key={line.product.id} className="flex items-center gap-2 px-4 py-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{line.product.name}</p><p className="text-xs text-muted">{money(priceOf(line.product),currency)} each</p></div><div className="flex items-center gap-1"><button onClick={()=>setQuantity(line.product.id,line.quantity-1)} className="rounded p-1 text-muted hover:bg-canvas"><Minus size={14}/></button><span className="w-6 text-center text-sm tabular-nums">{line.quantity}</span><button onClick={()=>setQuantity(line.product.id,line.quantity+1)} disabled={line.quantity>=Number(line.product.stock_quantity)} className="rounded p-1 text-muted hover:bg-canvas disabled:opacity-30"><PlusCircle size={14}/></button><button onClick={()=>setQuantity(line.product.id,0)} className="ml-1 rounded p-1 text-muted hover:bg-red-50 hover:text-red-600"><Trash2 size={14}/></button></div></div>)}
+        </div>
+        <div className="space-y-3 border-t border-line p-4">
+          <div className="flex justify-between text-base"><span className="font-medium">Total</span><strong className="tabular-nums">{money(total.toFixed(2),currency)}</strong></div>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-muted">Payment method</span><select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className="h-10 w-full rounded-lg border-line text-sm"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option></select></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-muted">Amount received ({currency})</span><input type="number" min={total} step="0.01" value={amountPaid} onChange={e=>setAmountPaid(e.target.value)} className="h-10 w-full rounded-lg border-line text-sm" placeholder={total.toFixed(2)}/></label>
+          <div className="flex justify-between text-sm"><span className="text-muted">Change</span><span className="font-medium">{money(Math.max(0,Number(amountPaid||0)-total).toFixed(2),currency)}</span></div>
+          <button onClick={()=>void checkout()} disabled={saving || !cart.length || Number(amountPaid)<total} className="h-11 w-full rounded-lg bg-brand-700 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Processing…" : "Complete sale"}</button>
+        </div>
+      </section>
+    </div>
+  </div>;
+}
+
 function EmptySection({ section }: { section: Exclude<Section, "Overview" | "Inventory"> }) {
   const descriptions: Record<Exclude<Section, "Overview" | "Inventory">, string> = {
     "Point of sale": "The checkout workflow will use the product catalogue, verify stock on the server and record completed transactions.",
@@ -309,7 +419,7 @@ export default function App() {
           <div className="flex items-center gap-3"><button className="rounded-lg p-2 text-muted hover:bg-canvas lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="lg:hidden"><p className="text-sm font-semibold">Pharmacy</p><p className="text-[11px] text-muted">Management</p></div><div className="relative hidden md:block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input className="h-9 w-64 rounded-lg border-line bg-canvas pl-9 text-sm placeholder:text-muted focus:border-brand-600 focus:ring-brand-600" placeholder="Search anything..." /></div></div>
           <div className="flex items-center gap-2"><button className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-muted hover:bg-canvas" aria-label="Language"><Languages size={16} /><span className="hidden sm:inline">EN</span><ChevronDown size={14} /></button><div className="hidden h-8 w-px bg-line sm:block" /><button className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-800">PH</span><span className="hidden sm:block"><span className="block text-xs font-medium">Pharmacy Admin</span><span className="block text-[11px] text-muted">Local development</span></span></button></div>
         </header>
-        <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9">{active==="Overview" ? <Overview onNavigate={navigate} /> : active==="Inventory" ? <Inventory /> : <EmptySection section={active} />}</main>
+        <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9">{active==="Overview" ? <Overview onNavigate={navigate} /> : active==="Inventory" ? <Inventory /> : active==="Point of sale" ? <PointOfSale /> : <EmptySection section={active} />}</main>
       </div>
       {mobileOpen && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setMobileOpen(false)}><div className="h-full w-72 bg-white shadow-xl" onClick={e => e.stopPropagation()}><div className="flex h-[72px] items-center justify-between border-b border-line px-5"><span className="text-sm font-semibold">Pharmacy</span><button onClick={() => setMobileOpen(false)} className="rounded-lg p-2 text-muted hover:bg-canvas" aria-label="Close navigation"><X size={18} /></button></div><nav className="space-y-1 p-3">{navigation.map(({label,icon:Icon}) => <button key={label} onClick={() => navigate(label)} className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm ${active===label ? "bg-brand-50 font-medium text-brand-800" : "text-muted hover:bg-canvas"}`}><Icon size={17} />{label}</button>)}</nav></div></div>}
     </div>
