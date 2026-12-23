@@ -267,10 +267,36 @@ function EmptySection({ section }: { section: Exclude<Section, "Overview" | "Inv
   return <div className="max-w-2xl"><p className="text-sm text-muted">Workspace</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{section}</h1><div className="mt-6 rounded-xl border border-line bg-white p-6"><p className="text-sm font-medium text-ink">Not available yet</p><p className="mt-2 text-sm leading-6 text-muted">{descriptions[section]}</p></div></div>;
 }
 
+const sectionPaths: Record<Section, string> = {
+  "Overview": "/",
+  "Point of sale": "/pos",
+  "Inventory": "/inventory",
+  "Purchases": "/purchases",
+  "Reports": "/reports",
+  "Settings": "/settings",
+};
+
+function sectionFromPath(pathname: string): Section {
+  const match = (Object.entries(sectionPaths) as [Section, string][]).find(([, path]) => path === pathname);
+  return match?.[0] ?? "Overview";
+}
+
 export default function App() {
-  const [active, setActive] = useState<Section>("Overview");
+  const [active, setActive] = useState<Section>(() => sectionFromPath(window.location.pathname));
   const [mobileOpen, setMobileOpen] = useState(false);
-  const navigate = (section: Section) => { setActive(section); setMobileOpen(false); };
+
+  useEffect(() => {
+    const handlePopState = () => setActive(sectionFromPath(window.location.pathname));
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const navigate = (section: Section) => {
+    const path = sectionPaths[section];
+    if (window.location.pathname !== path) window.history.pushState({ section }, "", path);
+    setActive(section);
+    setMobileOpen(false);
+  };
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-white lg:flex">
