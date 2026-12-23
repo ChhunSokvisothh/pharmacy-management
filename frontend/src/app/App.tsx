@@ -458,6 +458,8 @@ export default function App() {
     setActive(section);
     setMobileOpen(false);
   };
+  if (authLoading) return <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-muted">Checking your session…</div>;
+  if (!authUser) return <LoginScreen onLogin={setAuthUser} />;
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-white lg:flex">
