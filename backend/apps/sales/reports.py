@@ -66,12 +66,14 @@ class ReportsOverviewView(APIView):
             .order_by("sale__currency", "-revenue")
         )
 
-        top_by_currency = {"USD": 0, "KHR": 0}
-        top_products = [
-            row for row in top_products
-            if top_by_currency.__setitem__(row["sale__currency"], top_by_currency[row["sale__currency"]] + 1) is None
-            and top_by_currency[row["sale__currency"]] <= 10
-        ]
+        ranked_products = []
+        currency_counts = {"USD": 0, "KHR": 0}
+        for row in top_products:
+            currency = row["sale__currency"]
+            if currency_counts[currency] < 10:
+                ranked_products.append(row)
+                currency_counts[currency] += 1
+        top_products = ranked_products
 
         purchases = Purchase.objects.filter(received_at__date__gte=start, received_at__date__lte=end)
         purchase_rows = list(purchases.values("subtotal", "exchange_rate_to_usd"))
