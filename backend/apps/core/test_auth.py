@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -42,3 +43,17 @@ class SessionAuthenticationTests(TestCase):
             HTTP_X_CSRFTOKEN=token,
         )
         self.assertEqual(response.status_code, 400)
+
+
+    def test_cashier_cannot_create_supplier_but_manager_can(self):
+        cashier = User.objects.create_user(username="cashier", password="A-Long-Test-Password-2026")
+        cashier.groups.add(Group.objects.create(name="Cashier"))
+        self.client.force_authenticate(user=cashier)
+        denied = self.client.post("/api/v1/suppliers/", {"name": "Blocked supplier"}, format="json")
+        self.assertEqual(denied.status_code, 403)
+
+        manager = User.objects.create_user(username="manager", password="A-Long-Test-Password-2026")
+        manager.groups.add(Group.objects.create(name="Manager"))
+        self.client.force_authenticate(user=manager)
+        allowed = self.client.post("/api/v1/suppliers/", {"name": "Approved supplier"}, format="json")
+        self.assertEqual(allowed.status_code, 201)
