@@ -1,7 +1,12 @@
+from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
 
 class CatalogApiTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(username="catalog-admin", password="test-password-123")
+        self.client.force_authenticate(self.user)
+
     def test_category_can_be_created(self):
         response = self.client.post("/api/v1/categories/", {"name": "Pain relief"}, format="json")
         self.assertEqual(response.status_code, 201)
