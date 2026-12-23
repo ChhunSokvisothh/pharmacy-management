@@ -1,6 +1,7 @@
 import uuid
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
@@ -10,6 +11,8 @@ from apps.catalog.models import Product, ProductPrice
 @override_settings(DEBUG=True)
 class CheckoutTests(APITestCase):
     def setUp(self):
+        user = get_user_model().objects.create_user(username="cashier", password="test-password-123")
+        self.client.force_authenticate(user)
         self.product = Product.objects.create(
             name="Paracetamol 500mg",
             unit="strip",
