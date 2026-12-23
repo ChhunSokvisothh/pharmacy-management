@@ -433,7 +433,16 @@ function LoginScreen({ onLogin }: { onLogin: (user: AuthUser) => void }) {
   </main>;
 }
 
-export default function App() {\n  const [authUser, setAuthUser] = useState<AuthUser | null>(null);\n  const [authLoading, setAuthLoading] = useState(true);\n  const [authError, setAuthError] = useState("");\n  useEffect(() => {\n    apiRequest<AuthUser>("auth/session/").then(setAuthUser).catch(() => setAuthUser(null)).finally(() => setAuthLoading(false));\n  }, []);\n  const signOut = async () => {\n    try { await apiRequest<void>("auth/session/", { method: "DELETE" }); }\n    finally { setAuthUser(null); setActive("Overview"); window.history.replaceState({}, "", "/"); }\n  };
+export default function App() {
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  useEffect(() => {
+    apiRequest<AuthUser>("auth/session/").then(setAuthUser).catch(() => setAuthUser(null)).finally(() => setAuthLoading(false));
+  }, []);
+  const signOut = async () => {
+    try { await apiRequest<void>("auth/session/", { method: "DELETE" }); }
+    finally { setAuthUser(null); setActive("Overview"); window.history.replaceState({}, "", "/"); }
+  };
   const [active, setActive] = useState<Section>(() => sectionFromPath(window.location.pathname));
   const [mobileOpen, setMobileOpen] = useState(false);
 
