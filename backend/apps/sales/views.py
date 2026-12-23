@@ -58,10 +58,15 @@ class CheckoutView(APIView):
                     eligible = StockBatch.objects.select_for_update().filter(
                         product=product, quantity_remaining__gt=0
                     ).filter(Q(expiry_date__isnull=True) | Q(expiry_date__gte=timezone.localdate()))
-                    has_batches = StockBatch.objects.filter(product=product).exists()
-                    batch_total = sum((batch.quantity_remaining for batch in eligible), Decimal("0"))
-                    if has_batches and batch_total < quantity:
-                        raise ValidationError({"stock": f"Not enough unexpired batch stock for {product.name}. Available: {batch_total}."})
+                    all_batch_total = sum(
+                        StockBatch.objects.filter(product=product).values_list("quantity_remaining", flat=True),
+                        Decimal("0"),
+                    )
+                    eligible_total = sum((batch.quantity_remaining for batch in eligible), Decimal("0"))
+                    unbatched_stock = max(Decimal("0"), product.stock_quantity - all_batch_total)
+                    available = eligible_total + unbatched_stock
+                    if available < quantity:
+                        raise ValidationError({"stock": f"Not enough unexpired stock for {product.name}. Available: {available}."})
                 price = product.prices.filter(currency=data["currency"]).first()
                 if price is None:
                     raise ValidationError({"price": f"{product.name} has no {data['currency']} selling price."})
