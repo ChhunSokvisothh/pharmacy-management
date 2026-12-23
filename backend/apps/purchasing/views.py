@@ -10,7 +10,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.catalog.models import Product
-from apps.catalog.permissions import AuthenticatedOrLocalDevelopment
+from rest_framework.permissions import IsAuthenticated
+from apps.catalog.permissions import AuthenticatedOrLocalDevelopment, IsManagerOrAdmin
 from apps.sales.models import StockMovement
 from .models import Purchase, PurchaseItem, StockBatch, Supplier
 from .serializers import PurchaseCreateSerializer, PurchaseSerializer, SupplierSerializer
@@ -24,6 +25,10 @@ class SupplierViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "contact_person", "phone", "email"]
     ordering_fields = ["name", "created_at"]
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_permissions(self):
+        permission = IsAuthenticated if self.request.method in ("GET", "HEAD", "OPTIONS") else IsManagerOrAdmin
+        return [permission()]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -40,6 +45,10 @@ class PurchaseViewSet(viewsets.ReadOnlyModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["reference", "invoice_number", "supplier__name", "items__product__name"]
     ordering_fields = ["received_at", "subtotal"]
+
+    def get_permissions(self):
+        permission = IsAuthenticated if self.request.method in ("GET", "HEAD", "OPTIONS") else IsManagerOrAdmin
+        return [permission()]
 
     def create(self, request):
         serializer = PurchaseCreateSerializer(data=request.data)
