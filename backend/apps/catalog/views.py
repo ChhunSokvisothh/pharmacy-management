@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, F
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -34,16 +34,16 @@ class ProductViewSet(viewsets.ModelViewSet):
         if active in {"true", "false"}:
             queryset = queryset.filter(is_active=(active == "true"))
         if low_stock == "true":
-            queryset = queryset.filter(stock_quantity__lte=models.F("low_stock_threshold"))
+            queryset = queryset.filter(stock_quantity__lte=F("low_stock_threshold"))
         if category:
             queryset = queryset.filter(category_id=category)
         return queryset
 
     @action(detail=False, methods=["get"])
     def summary(self, request):
-        products = self.get_queryset()
+        products = self.get_queryset().filter(is_active=True)
         return Response({
-            "total_products": products.filter(is_active=True).count(),
-            "low_stock": products.filter(is_active=True, stock_quantity__lte=__import__("django").db.models.F("low_stock_threshold")).count(),
-            "out_of_stock": products.filter(is_active=True, stock_quantity=0).count(),
+            "total_products": products.count(),
+            "low_stock": products.filter(stock_quantity__lte=F("low_stock_threshold")).count(),
+            "out_of_stock": products.filter(stock_quantity=0).count(),
         })
