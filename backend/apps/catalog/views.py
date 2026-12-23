@@ -4,7 +4,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import Category, Product
-from .permissions import AuthenticatedOrLocalDevelopment
+from rest_framework.permissions import IsAuthenticated
+from .permissions import AuthenticatedOrLocalDevelopment, IsManagerOrAdmin
 from .serializers import CategorySerializer, ProductSerializer
 
 
@@ -16,6 +17,10 @@ class CategoryViewSet(viewsets.ModelViewSet):
     ordering_fields = ["name", "created_at"]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
+    def get_permissions(self):
+        permission = IsAuthenticated if self.request.method in ("GET", "HEAD", "OPTIONS") else IsManagerOrAdmin
+        return [permission()]
+
 
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.select_related("category").prefetch_related("prices").all()
@@ -25,6 +30,10 @@ class ProductViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "generic_name", "barcode", "category__name"]
     ordering_fields = ["name", "stock_quantity", "created_at", "updated_at"]
     ordering = ["name"]
+
+    def get_permissions(self):
+        permission = IsAuthenticated if self.request.method in ("GET", "HEAD", "OPTIONS") else IsManagerOrAdmin
+        return [permission()]
 
     def get_queryset(self):
         queryset = super().get_queryset()
