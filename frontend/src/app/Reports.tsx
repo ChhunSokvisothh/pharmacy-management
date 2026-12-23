@@ -1,101 +1,62 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Download, RefreshCw } from "lucide-react";
-import { apiDownload, apiRequest } from "../services/api";
-
-type Report = {
-  period: { start_date: string; end_date: string };
-  sales: { transactions: number; units_sold: string; by_currency: { currency: "USD" | "KHR"; total: string; transactions: number }[] };
-  daily_sales: { date: string; currency: "USD" | "KHR"; total: string; transactions: number }[];
-  payment_methods: { method: string; currency: "USD" | "KHR"; transactions: number; total: string }[];
-  top_products: { product_name: string; currency: "USD" | "KHR"; quantity: string; revenue: string }[];
-  purchases: { count: number; spend_usd: string };
-  inventory: { active_products: number; units_on_hand: string; stock_value_usd: string; low_stock_products: number; expired_batches: number; expiring_batches_90_days: number };
-};
-
-const money = (value: string | number, currency: "USD" | "KHR") => currency === "USD"
-  ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value))
-  : "៛" + new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Number(value));
-const shortDate = (value: string) => new Date(value + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
-const today = new Date();
-const dateValue = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-const initialEnd = dateValue(today);
-const initialStartDate = new Date(today); initialStartDate.setDate(today.getDate() - 29);
-const initialStart = dateValue(initialStartDate);
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Download } from "lucide-react";
+import { apiDownload, errorMessage } from "../services/api";
+import { businessDate, money, quantity, useReport } from "../lib/data";
+import { Alert, EmptyRow, PageHeader } from "../components/ui";
 
 export default function Reports() {
-  const [startDate, setStartDate] = useState(initialStart);
-  const [endDate, setEndDate] = useState(initialEnd);
-  const [report, setReport] = useState<Report | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [params, setParams] = useSearchParams();
+  const today = businessDate();
+  const start = params.get("from") || businessDate(-29);
+  const end = params.get("to") || today;
+  const setRange = (from: string, to: string) => setParams({ from, to }, { replace: true });
+  const report = useReport(start, end);
   const [exporting, setExporting] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try {
-      const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
-      setReport(await apiRequest<Report>(`reports/overview/?${query.toString()}`));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load reports.");
-    } finally { setLoading(false); }
-  }, [startDate, endDate]);
-  useEffect(() => { void load(); }, [load]);
-
-  const days = useMemo(() => {
-    if (!report) return [];
-    const keys = Array.from(new Set(report.daily_sales.map(row => row.date))).sort();
-    return keys.map(day => ({
-      date: day,
-      USD: Number(report.daily_sales.find(row => row.date === day && row.currency === "USD")?.total ?? 0),
-      KHR: Number(report.daily_sales.find(row => row.date === day && row.currency === "KHR")?.total ?? 0),
-    }));
-  }, [report]);
-  const maxUsd = Math.max(1, ...days.map(day => day.USD));
-  const maxKhr = Math.max(1, ...days.map(day => day.KHR));
+  const [exportError, setExportError] = useState("");
+  const data = report.data;
 
   const exportCsv = async () => {
-    setExporting(true); setError("");
-    try { await apiDownload(`reports/sales.csv?${new URLSearchParams({ start_date: startDate, end_date: endDate }).toString()}`); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not export sales."); }
+    setExporting(true); setExportError("");
+    try { await apiDownload(`reports/sales.csv?start_date=${start}&end_date=${end}`); }
+    catch (err) { setExportError(errorMessage(err)); }
     finally { setExporting(false); }
   };
+  const days = [...new Set(data?.daily_sales.map(r => r.date))].sort().reverse();
+  const dayTotal = (date: string, currency: "USD" | "KHR") => data?.daily_sales.find(r => r.date === date && r.currency === currency)?.total ?? 0;
 
-  return <div className="space-y-6">
-    <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-      <div><p className="text-sm text-muted">Sales, purchasing and stock performance</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Reports</h1><p className="mt-1 text-sm text-muted">Figures are calculated from completed transactions and current inventory.</p></div>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="text-xs font-medium text-muted">From<input type="date" value={startDate} max={endDate} onChange={e => setStartDate(e.target.value)} className="mt-1 block h-10 rounded-lg border-line bg-white text-sm text-ink"/></label>
-        <label className="text-xs font-medium text-muted">To<input type="date" value={endDate} min={startDate} max={initialEnd} onChange={e => setEndDate(e.target.value)} className="mt-1 block h-10 rounded-lg border-line bg-white text-sm text-ink"/></label>
-        <button onClick={() => void load()} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-50"><RefreshCw size={15}/> Refresh</button>
-        <button onClick={() => void exportCsv()} disabled={exporting || loading} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-700 px-3 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-50"><Download size={15}/>{exporting ? "Exporting…" : "Export CSV"}</button>
-      </div>
+  return <div className="space-y-5">
+    <PageHeader title="Reports">
+      <button className="btn-primary" disabled={exporting} onClick={() => void exportCsv()}><Download size={18} />{exporting ? "Exporting…" : "Export sales CSV"}</button>
+    </PageHeader>
+    <div className="flex flex-wrap items-end gap-2">
+      {([["Today", 0], ["7 days", -6], ["30 days", -29]] as const).map(([label, offset]) => <button key={label} className={start === businessDate(offset) && end === today ? "btn-primary" : "btn"} onClick={() => setRange(businessDate(offset), today)}>{label}</button>)}
+      <label className="text-sm">From<input type="date" className="input block" value={start} max={end} onChange={e => e.target.value && setRange(e.target.value, end)} /></label>
+      <label className="text-sm">To<input type="date" className="input block" value={end} min={start} max={today} onChange={e => e.target.value && setRange(start, e.target.value)} /></label>
     </div>
-    {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><AlertCircle size={16} className="mt-0.5 shrink-0"/>{error}</div>}
-    {loading && !report ? <div className="rounded-xl border border-line bg-white p-12 text-center text-sm text-muted">Loading report data…</div> : report && <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line py-3 text-xs text-muted"><span>Period <strong className="ml-1 font-medium text-ink">{shortDate(report.period.start_date)} – {shortDate(report.period.end_date)}</strong></span><span>{report.sales.transactions.toLocaleString()} completed transactions</span><span>{Number(report.sales.units_sold).toLocaleString()} units sold</span></div>
-      <section className="flex flex-wrap gap-x-10 gap-y-5 border-y border-line py-4">
-        <div className="min-w-[150px]"><p className="text-xs text-muted">Sales revenue</p>{report.sales.by_currency.length ? report.sales.by_currency.map(row=><p key={row.currency} className="mt-1 text-lg font-semibold tabular-nums text-ink">{money(row.total,row.currency)}</p>) : <p className="mt-1 text-lg font-semibold text-ink">—</p>}<p className="mt-1 text-xs text-muted">{report.sales.transactions} transactions</p></div>
-        <div className="min-w-[150px]"><p className="text-xs text-muted">Purchases received</p><p className="mt-1 text-lg font-semibold tabular-nums text-ink">{money(report.purchases.spend_usd,"USD")}</p><p className="mt-1 text-xs text-muted">{report.purchases.count} records · converted at recorded rates</p></div>
-        <div className="min-w-[150px]"><p className="text-xs text-muted">Current inventory value</p><p className="mt-1 text-lg font-semibold tabular-nums text-ink">{money(report.inventory.stock_value_usd,"USD")}</p><p className="mt-1 text-xs text-muted">{Number(report.inventory.units_on_hand).toLocaleString()} units · {report.inventory.active_products} products</p></div>
-        <div className="min-w-[150px]"><p className="text-xs text-muted">Stock attention</p><p className="mt-1 text-lg font-semibold tabular-nums text-ink">{report.inventory.low_stock_products} low stock</p><p className="mt-1 text-xs text-muted">{report.inventory.expired_batches} expired batches</p></div>
-      </section>
-
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
-        <div className="overflow-hidden rounded-xl border border-line bg-white">
-          <div className="border-b border-line px-5 py-4"><h2 className="text-sm font-semibold text-ink">Daily sales</h2><p className="mt-1 text-xs text-muted">USD and KHR are shown separately; they are not combined.</p></div>
-          {days.length ? <div className="space-y-3 p-5">{days.slice(-14).map(day=><div key={day.date} className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3"><span className="text-xs text-muted">{shortDate(day.date)}</span><div className="space-y-1.5"><div className="flex h-3 items-center gap-2"><div className="h-2.5 rounded-sm bg-brand-600" style={{width:`${day.USD/maxUsd*100}%`,minWidth:day.USD ? 2 : 0}}/><span className="text-[11px] tabular-nums text-muted">{day.USD ? money(day.USD,"USD") : ""}</span></div><div className="flex h-3 items-center gap-2"><div className="h-2.5 rounded-sm bg-slate-400" style={{width:`${day.KHR/maxKhr*100}%`,minWidth:day.KHR ? 2 : 0}}/><span className="text-[11px] tabular-nums text-muted">{day.KHR ? money(day.KHR,"KHR") : ""}</span></div></div></div>)}</div> : <div className="p-10 text-center text-sm text-muted">No completed sales in this period.</div>}
-          <div className="flex gap-5 border-t border-line px-5 py-3 text-xs text-muted"><span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-brand-600"/>USD</span><span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-slate-400"/>KHR</span></div>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-line bg-white">
-          <div className="border-b border-line px-5 py-4"><h2 className="text-sm font-semibold text-ink">Payment methods</h2><p className="mt-1 text-xs text-muted">Transaction count and totals by currency.</p></div>
-          {report.payment_methods.length ? <div className="divide-y divide-line">{report.payment_methods.map(row=><div key={row.method+row.currency} className="flex items-center justify-between gap-3 px-5 py-3"><div><p className="text-sm font-medium capitalize text-ink">{row.method.replace("_"," ")}</p><p className="mt-0.5 text-xs text-muted">{row.transactions} transactions · {row.currency}</p></div><p className="text-sm font-medium tabular-nums text-ink">{money(row.total,row.currency)}</p></div>)}</div> : <div className="p-10 text-center text-sm text-muted">No payment records for this period.</div>}
-        </div>
-      </section>
-
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
-        <div className="overflow-hidden rounded-xl border border-line bg-white"><div className="border-b border-line px-5 py-4"><h2 className="text-sm font-semibold text-ink">Best-selling products</h2><p className="mt-1 text-xs text-muted">Ranked by recorded revenue, separated by currency.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead className="bg-canvas text-xs text-muted"><tr><th className="px-5 py-3">Product</th><th className="px-5 py-3 text-right">Quantity</th><th className="px-5 py-3 text-right">Revenue</th></tr></thead><tbody className="divide-y divide-line">{report.top_products.map((row,index)=><tr key={row.product_name+row.currency+index}><td className="px-5 py-3 font-medium text-ink">{row.product_name}<span className="ml-2 text-xs font-normal text-muted">{row.currency}</span></td><td className="px-5 py-3 text-right tabular-nums">{Number(row.quantity).toLocaleString()}</td><td className="px-5 py-3 text-right tabular-nums">{money(row.revenue,row.currency)}</td></tr>)}{!report.top_products.length && <tr><td colSpan={3} className="p-8 text-center text-muted">No product sales in this period.</td></tr>}</tbody></table></div></div>
-        <div className="overflow-hidden rounded-xl border border-line bg-white"><div className="border-b border-line px-5 py-4"><h2 className="text-sm font-semibold text-ink">Expiry monitoring</h2><p className="mt-1 text-xs text-muted">Remaining stock batches with an expiry date.</p></div><div className="divide-y divide-line"><div className="flex items-center justify-between px-5 py-4"><span className="text-sm text-ink">Expired batches</span><strong className="text-sm tabular-nums text-red-700">{report.inventory.expired_batches}</strong></div><div className="flex items-center justify-between px-5 py-4"><span className="text-sm text-ink">Expiring within 90 days</span><strong className="text-sm tabular-nums text-amber-700">{report.inventory.expiring_batches_90_days}</strong></div><div className="flex items-center justify-between px-5 py-4"><span className="text-sm text-ink">Low-stock products</span><strong className="text-sm tabular-nums text-ink">{report.inventory.low_stock_products}</strong></div></div><p className="px-5 py-3 text-xs text-muted">Inventory figures are current snapshots, not historical balances for the selected date range.</p></div>
-      </section>
+    {(report.error || exportError) && <Alert>{exportError || errorMessage(report.error)}</Alert>}
+    {report.isPending && <p className="p-10 text-center text-muted">Loading report…</p>}
+    {data && <>
+      <dl className="flex flex-wrap gap-x-10 gap-y-4 border-y border-line py-4 [&_dd]:text-xl [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-sm [&_dt]:text-muted">
+        <div><dt>Sales</dt>{data.sales.by_currency.length ? data.sales.by_currency.map(r => <dd key={r.currency}>{money(r.total, r.currency)}</dd>) : <dd>None</dd>}</div>
+        <div><dt>Transactions</dt><dd>{data.sales.transactions}</dd></div>
+        <div><dt>Purchases (USD equivalent)</dt><dd>{money(data.purchases.spend_usd)}</dd></div>
+        <div><dt>Stock value now, at cost</dt><dd>{money(data.inventory.stock_value_usd)}</dd></div>
+        <div><dt>Expired batches now</dt><dd className="text-red-700">{data.inventory.expired_batches}</dd></div>
+        <div><dt>Expiring in {data.inventory.expiry_warning_days} days</dt><dd>{data.inventory.expiring_batches}</dd></div>
+      </dl>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <section className="panel"><h2 className="px-4 py-3 font-semibold">Sales by day</h2>
+          <div className="max-h-96 overflow-y-auto"><table className="table"><thead><tr><th>Date</th><th className="num">USD</th><th className="num">KHR</th></tr></thead><tbody>
+            {days.length ? days.map(d => <tr key={d}><td>{d}</td><td className="num">{money(dayTotal(d, "USD"), "USD")}</td><td className="num">{money(dayTotal(d, "KHR"), "KHR")}</td></tr>) : <EmptyRow columns={3}>No sales in this period.</EmptyRow>}
+          </tbody></table></div></section>
+        <section className="panel"><h2 className="px-4 py-3 font-semibold">Payment methods</h2><table className="table"><thead><tr><th>Method</th><th className="num">Sales</th><th className="num">Total</th></tr></thead><tbody>
+          {data.payment_methods.length ? data.payment_methods.map(r => <tr key={r.method + r.currency}><td className="capitalize">{r.method.replace("_", " ")}</td><td className="num">{r.transactions}</td><td className="num">{money(r.total, r.currency)}</td></tr>) : <EmptyRow columns={3}>No payments in this period.</EmptyRow>}
+        </tbody></table></section>
+        <section className="panel xl:col-span-2"><h2 className="px-4 py-3 font-semibold">Best-selling products</h2><table className="table"><thead><tr><th>Product</th><th className="num">Quantity</th><th className="num">Revenue</th></tr></thead><tbody>
+          {data.top_products.length ? data.top_products.map(r => <tr key={r.product_name + r.currency}><td>{r.product_name}</td><td className="num">{quantity(r.quantity)}</td><td className="num">{money(r.revenue, r.currency)}</td></tr>) : <EmptyRow columns={3}>No sales in this period.</EmptyRow>}
+        </tbody></table></section>
+      </div>
     </>}
   </div>;
 }

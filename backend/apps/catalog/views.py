@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.db import transaction
 from django.db.models import Count, F
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
@@ -6,7 +9,9 @@ from rest_framework.response import Response
 from .models import Category, Product
 from rest_framework.permissions import IsAuthenticated
 from .permissions import AuthenticatedOrLocalDevelopment, IsManagerOrAdmin
-from .serializers import CategorySerializer, ProductSerializer
+from .serializers import CategorySerializer, ProductSerializer, StockAdjustmentSerializer
+from apps.purchasing.models import StockBatch
+from apps.sales.models import StockMovement
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -56,3 +61,36 @@ class ProductViewSet(viewsets.ModelViewSet):
             "low_stock": products.filter(stock_quantity__lte=F("low_stock_threshold")).count(),
             "out_of_stock": products.filter(stock_quantity=0).count(),
         })
+
+    @action(detail=True, methods=["post"], url_path="adjust-stock")
+    def adjust_stock(self, request, pk=None):
+        serializer = StockAdjustmentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        quantity = serializer.validated_data["quantity"]
+        self.get_object()
+        with transaction.atomic():
+            product = Product.objects.select_for_update().get(pk=pk)
+            delta = quantity - product.stock_quantity
+            if delta:
+                # Removals that exceed unbatched stock come out of the earliest
+                # expiring batches first, which covers disposal of expired stock.
+                batches = list(
+                    StockBatch.objects.select_for_update()
+                    .filter(product=product, quantity_remaining__gt=0)
+                    .order_by(F("expiry_date").asc(nulls_last=True), "received_at")
+                )
+                excess = max(Decimal("0"), sum((b.quantity_remaining for b in batches), Decimal("0")) - quantity)
+                for batch in batches:
+                    if excess <= 0:
+                        break
+                    taken = min(batch.quantity_remaining, excess)
+                    batch.quantity_remaining -= taken
+                    batch.save(update_fields=["quantity_remaining"])
+                    excess -= taken
+                product.stock_quantity = quantity
+                product.save(update_fields=["stock_quantity", "updated_at"])
+                StockMovement.objects.create(
+                    product=product, movement_type="adjustment", quantity_delta=delta,
+                    quantity_after=quantity, note=serializer.validated_data["reason"],
+                )
+        return Response(ProductSerializer(self.get_queryset().get(pk=pk)).data)

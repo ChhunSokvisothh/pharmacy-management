@@ -6,12 +6,22 @@ from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 
 class LoginThrottle(AnonRateThrottle):
     scope = "login"
+
+
+class UsernameThrottle(SimpleRateThrottle):
+    """Limits guesses per account, which a spoofed forwarded IP cannot bypass."""
+
+    scope = "login_user"
+
+    def get_cache_key(self, request, view):
+        username = str(request.data.get("username", "")).strip().lower()[:150]
+        return self.cache_format % {"scope": self.scope, "ident": username} if username else None
 
 
 class CsrfCookieView(APIView):
@@ -26,7 +36,7 @@ class CsrfCookieView(APIView):
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [LoginThrottle]
+    throttle_classes = [LoginThrottle, UsernameThrottle]
 
     @method_decorator(csrf_protect)
     def post(self, request):

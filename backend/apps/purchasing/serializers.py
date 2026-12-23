@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from apps.catalog.models import Product
@@ -13,7 +15,7 @@ class SupplierSerializer(serializers.ModelSerializer):
 
 class PurchaseItemInputSerializer(serializers.Serializer):
     product_id = serializers.UUIDField()
-    quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0.01)
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
     unit_cost = serializers.DecimalField(max_digits=14, decimal_places=4, min_value=0)
     expiry_date = serializers.DateField(required=False, allow_null=True)
     batch_number = serializers.CharField(max_length=100, required=False, allow_blank=True)
@@ -23,7 +25,7 @@ class PurchaseCreateSerializer(serializers.Serializer):
     supplier_id = serializers.UUIDField(required=False, allow_null=True)
     invoice_number = serializers.CharField(max_length=100, required=False, allow_blank=True)
     currency = serializers.ChoiceField(choices=["USD", "KHR"])
-    exchange_rate_to_usd = serializers.DecimalField(max_digits=14, decimal_places=4, min_value=0.0001, default=1)
+    exchange_rate_to_usd = serializers.DecimalField(max_digits=14, decimal_places=4, min_value=Decimal("0.0001"), default=1)
     notes = serializers.CharField(required=False, allow_blank=True)
     items = PurchaseItemInputSerializer(many=True, allow_empty=False)
 

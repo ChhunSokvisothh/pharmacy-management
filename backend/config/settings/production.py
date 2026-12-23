@@ -2,6 +2,14 @@ import os
 from .base import *
 
 DEBUG = False
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("Set DJANGO_SECRET_KEY to a random value of at least 32 characters.")
+
+render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if render_host:
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, render_host]
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True

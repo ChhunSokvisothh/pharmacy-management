@@ -2,6 +2,7 @@ import uuid
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -22,6 +23,10 @@ class CheckoutTests(APITestCase):
         )
         ProductPrice.objects.create(product=self.product, currency="USD", selling_price=Decimal("0.50"))
         ProductPrice.objects.create(product=self.product, currency="KHR", selling_price=Decimal("2000.00"))
+
+    def as_manager(self):
+        user = get_user_model().objects.get(username="cashier")
+        user.groups.add(Group.objects.get_or_create(name="Manager")[0])
 
     def checkout(self, quantity="2", amount_paid="2.00", key=None):
         return self.client.post(
@@ -73,6 +78,7 @@ class CheckoutTests(APITestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_reports_use_completed_sales_and_keep_currency_totals_separate(self):
+        self.as_manager()
         self.checkout()
         day = timezone.localdate().isoformat()
         response = self.client.get(f"/api/v1/reports/overview/?start_date={day}&end_date={day}")
@@ -84,6 +90,7 @@ class CheckoutTests(APITestCase):
         self.assertEqual(response.data["top_products"][0]["product_name"], "Paracetamol 500mg")
 
     def test_sales_csv_export_returns_csv(self):
+        self.as_manager()
         self.checkout()
         day = timezone.localdate().isoformat()
         response = self.client.get(f"/api/v1/reports/sales.csv?start_date={day}&end_date={day}")

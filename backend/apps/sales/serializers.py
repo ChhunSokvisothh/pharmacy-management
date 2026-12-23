@@ -1,9 +1,11 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 
 class CheckoutItemSerializer(serializers.Serializer):
     product_id = serializers.UUIDField()
-    quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0.01)
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
 
 
 class CheckoutSerializer(serializers.Serializer):

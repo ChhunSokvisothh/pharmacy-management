@@ -1,5 +1,5 @@
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 from django.db.models import Q
@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Product
+from apps.core.models import PharmacySettings
 from apps.catalog.permissions import AuthenticatedOrLocalDevelopment
 from apps.purchasing.models import StockBatch
 from .models import Sale, SaleItem, StockMovement
@@ -44,6 +45,10 @@ class CheckoutView(APIView):
                 .order_by("id")
             )
             by_id = {product.id: product for product in products}
+            # A concurrent retry may have completed while this one waited for the lock.
+            existing = Sale.objects.filter(idempotency_key=idempotency_key).first()
+            if existing:
+                return self.sale_response(existing, status.HTTP_200_OK)
             if len(by_id) != len(data["items"]):
                 raise ValidationError({"items": "One or more products no longer exist or are inactive."})
 
@@ -68,27 +73,32 @@ class CheckoutView(APIView):
                     if available < quantity:
                         raise ValidationError({"stock": f"Not enough unexpired stock for {product.name}. Available: {available}."})
                 price = product.prices.filter(currency=data["currency"]).first()
-                if price is None:
+                if price is None or price.selling_price <= 0:
                     raise ValidationError({"price": f"{product.name} has no {data['currency']} selling price."})
                 line_total = (price.selling_price * quantity).quantize(Decimal("0.01"))
                 subtotal += line_total
                 lines.append((product, quantity, price.selling_price, line_total))
 
             subtotal = subtotal.quantize(Decimal("0.01"))
-            if data["amount_paid"] < subtotal:
+            total = subtotal
+            if data["currency"] == "KHR":
+                shop = PharmacySettings.objects.filter(pk=1).first()
+                step = Decimal(shop.khr_rounding_increment if shop else 100)
+                total = ((subtotal / step).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * step).quantize(Decimal("0.01"))
+            if data["amount_paid"] < total:
                 raise ValidationError({"amount_paid": "Amount received is less than the sale total."})
 
-            now = timezone.now()
+            now = timezone.localtime()
             receipt = f"PH-{now:%Y%m%d}-{uuid.uuid4().hex[:8].upper()}"
             sale = Sale.objects.create(
                 receipt_number=receipt,
                 idempotency_key=idempotency_key,
                 currency=data["currency"],
                 subtotal=subtotal,
-                total=subtotal,
+                total=total,
                 payment_method=data["payment_method"],
                 amount_paid=data["amount_paid"],
-                change_amount=data["amount_paid"] - subtotal,
+                change_amount=data["amount_paid"] - total,
                 created_by=request.user if request.user.is_authenticated else None,
             )
             for product, quantity, unit_price, line_total in lines:
@@ -98,6 +108,7 @@ class CheckoutView(APIView):
                 SaleItem.objects.create(
                     sale=sale, product=product, product_name=product.name, unit=product.unit,
                     quantity=quantity, unit_price=unit_price, line_total=line_total,
+                    unit_cost_usd=product.average_cost_usd,
                 )
                 if product.track_expiry:
                     batches = list(

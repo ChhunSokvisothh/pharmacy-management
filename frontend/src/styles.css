@@ -4,33 +4,29 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: Inter, "Noto Sans Khmer", system-ui, sans-serif;
-  color: #202923;
-  background: #f7f8f6;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  html { font-family: Inter, "Noto Sans Khmer", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { @apply min-w-[320px] bg-canvas text-ink; }
+  button { touch-action: manipulation; }
+  :focus-visible { outline: 2px solid #39744c; outline-offset: 2px; }
 }
 
-* {
-  box-sizing: border-box;
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn border-brand-700 bg-brand-700 text-white hover:bg-brand-800; }
+  .btn-icon { @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-canvas disabled:opacity-30; }
+  /* 16px text stops iPad Safari from zooming when a field is focused. */
+  .input { @apply min-h-11 w-full rounded-lg border-[#cfd6cf] bg-white text-base focus:border-brand-600 focus:ring-brand-600 disabled:bg-canvas; }
+  .panel { @apply overflow-hidden rounded-xl border border-line bg-white; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply bg-canvas px-4 py-3 text-xs font-medium text-muted; }
+  .table td { @apply border-t border-line px-4 py-3; }
+  .table .num { @apply text-right tabular-nums; }
 }
 
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-}
-
-button,
-input {
-  font: inherit;
-}
-
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid #39744c;
-  outline-offset: 2px;
+@media print {
+  body * { visibility: hidden; }
+  .receipt, .receipt * { visibility: visible; }
+  .receipt { position: absolute; inset: 0 0 auto 0; border: 0; }
+  .no-print { display: none !important; }
 }

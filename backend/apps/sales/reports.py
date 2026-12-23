@@ -6,11 +6,12 @@ from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Product
+from apps.catalog.permissions import IsManagerOrAdmin
+from apps.core.models import PharmacySettings
 from apps.purchasing.models import Purchase, StockBatch
 from .models import Sale, SaleItem
 
@@ -32,6 +33,12 @@ def _date_range(request):
     return start, end
 
 
+def _safe_cell(value):
+    """Stop spreadsheet apps from running user-entered text as a formula."""
+    text = str(value)
+    return f"'{text}" if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r")) else text
+
+
 def _sales_for_period(start, end):
     return Sale.objects.filter(
         status="completed",
@@ -41,7 +48,7 @@ def _sales_for_period(start, end):
 
 
 class ReportsOverviewView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsManagerOrAdmin]
 
     def get(self, request):
         start, end = _date_range(request)
@@ -85,11 +92,13 @@ class ReportsOverviewView(APIView):
         purchase_spend_usd = purchase_spend_usd.quantize(Decimal("0.01"))
 
         today = timezone.localdate()
+        shop = PharmacySettings.objects.filter(pk=1).first()
+        warning_days = min(shop.expiry_warning_days if shop else 90, 3650)
         active_products = Product.objects.filter(is_active=True)
         low_stock = active_products.filter(stock_quantity__lte=F("low_stock_threshold")).count()
         batches = StockBatch.objects.filter(quantity_remaining__gt=0, expiry_date__isnull=False)
         expired_batches = batches.filter(expiry_date__lt=today)
-        expiring_batches = batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=90))
+        expiring_batches = batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=warning_days))
         stock_value = active_products.aggregate(
             total=Sum(ExpressionWrapper(
                 F("stock_quantity") * F("average_cost_usd"),
@@ -127,13 +136,14 @@ class ReportsOverviewView(APIView):
                 "stock_value_usd": str(stock_value),
                 "low_stock_products": low_stock,
                 "expired_batches": expired_batches.count(),
-                "expiring_batches_90_days": expiring_batches.count(),
+                "expiring_batches": expiring_batches.count(),
+                "expiry_warning_days": warning_days,
             },
         })
 
 
 class SalesCsvExportView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsManagerOrAdmin]
 
     def get(self, request):
         start, end = _date_range(request)
@@ -149,7 +159,7 @@ class SalesCsvExportView(APIView):
             for item in sale.items.all():
                 writer.writerow([
                     sale.receipt_number, timezone.localtime(sale.created_at).isoformat(),
-                    sale.currency, sale.payment_method, item.product_name,
+                    sale.currency, sale.payment_method, _safe_cell(item.product_name),
                     item.quantity, item.unit_price, item.line_total, sale.total,
                 ])
         return response

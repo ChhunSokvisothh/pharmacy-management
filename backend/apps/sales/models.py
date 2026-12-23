@@ -34,6 +34,8 @@ class SaleItem(models.Model):
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2)
     line_total = models.DecimalField(max_digits=16, decimal_places=2)
+    # Cost when sold. Null for sales recorded before this field existed.
+    unit_cost_usd = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
 
 
 class StockMovement(models.Model):
