@@ -71,7 +71,7 @@ export default function App() {
   return <div className="min-h-dvh md:pl-24 xl:pl-56">
     <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-24 md:flex-col md:gap-1 md:border-r md:border-t-0 md:p-2 xl:w-56 xl:p-3">
       <div className="hidden items-center gap-3 border-b border-line px-2 pb-4 pt-2 md:flex xl:px-1">
-        <img src="/assets/clement-aosot-pharmacy.webp" alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover object-[center_30%]" />
+        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg"><img src="/assets/clement-aosot-pharmacy.webp" alt="" className="h-full w-full scale-[1.8] object-cover object-[center_28%]" /></span>
         <div className="hidden min-w-0 xl:block"><p className="truncate text-[11px] font-bold tracking-wide text-ink">CLÉMENT AOSOT</p><p className="text-[10px] tracking-[0.16em] text-brand-700">PHARMACY</p></div>
       </div>
       {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"}
