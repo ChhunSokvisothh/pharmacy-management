@@ -2,7 +2,7 @@ import csv
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
@@ -57,7 +57,7 @@ class ReportsOverviewView(APIView):
             .order_by("day", "currency")
         )
         payment_methods = list(
-            sales.values("payment_method").annotate(transactions=Count("id"), total=Sum("total")).order_by("-total")
+            sales.values("payment_method", "currency").annotate(transactions=Count("id"), total=Sum("total")).order_by("payment_method", "currency")
         )
         top_products = list(
             SaleItem.objects.filter(sale__in=sales)
@@ -75,7 +75,7 @@ class ReportsOverviewView(APIView):
 
         today = timezone.localdate()
         active_products = Product.objects.filter(is_active=True)
-        low_stock = active_products.filter(stock_quantity__lte=__import__("django").db.models.F("low_stock_threshold")).count()
+        low_stock = active_products.filter(stock_quantity__lte=F("low_stock_threshold")).count()
         batches = StockBatch.objects.filter(quantity_remaining__gt=0, expiry_date__isnull=False)
         expired_batches = batches.filter(expiry_date__lt=today)
         expiring_batches = batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=90))
@@ -99,7 +99,7 @@ class ReportsOverviewView(APIView):
                 for row in daily
             ],
             "payment_methods": [
-                {"method": row["payment_method"], "transactions": row["transactions"], "total": str(row["total"] or 0)}
+                {"method": row["payment_method"], "currency": row["currency"], "transactions": row["transactions"], "total": str(row["total"] or 0)}
                 for row in payment_methods
             ],
             "top_products": [
