@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, BarChart3, Download, Package, RefreshCw, ShoppingBag, TrendingUp } from "lucide-react";
+import { AlertCircle, Download, RefreshCw } from "lucide-react";
 import { apiDownload, apiRequest } from "../services/api";
 
 type Report = {
@@ -88,7 +88,7 @@ export default function Reports() {
         </div>
         <div className="overflow-hidden rounded-xl border border-line bg-white">
           <div className="border-b border-line px-5 py-4"><h2 className="text-sm font-semibold text-ink">Payment methods</h2><p className="mt-1 text-xs text-muted">Transaction count and totals by currency.</p></div>
-          {report.payment_methods.length ? <div className="divide-y divide-line">{report.payment_methods.map((row,index)=><div key={row.method+row.currency} className="flex items-center justify-between gap-3 px-5 py-3"><div><p className="text-sm font-medium capitalize text-ink">{row.method.replace("_"," ")}</p><p className="mt-0.5 text-xs text-muted">{row.transactions} transactions · {row.currency}</p></div><p className="text-sm font-medium tabular-nums text-ink">{money(row.total,row.currency)}</p></div>)}</div> : <div className="p-10 text-center text-sm text-muted">No payment records for this period.</div>}
+          {report.payment_methods.length ? <div className="divide-y divide-line">{report.payment_methods.map(row=><div key={row.method+row.currency} className="flex items-center justify-between gap-3 px-5 py-3"><div><p className="text-sm font-medium capitalize text-ink">{row.method.replace("_"," ")}</p><p className="mt-0.5 text-xs text-muted">{row.transactions} transactions · {row.currency}</p></div><p className="text-sm font-medium tabular-nums text-ink">{money(row.total,row.currency)}</p></div>)}</div> : <div className="p-10 text-center text-sm text-muted">No payment records for this period.</div>}
         </div>
       </section>
 
