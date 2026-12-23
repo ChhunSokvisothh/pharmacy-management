@@ -282,6 +282,7 @@ function PointOfSale() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<CompletedSale | null>(null);
+  const [receiptSettings, setReceiptSettings] = useState<{ pharmacy_name: string; phone: string; address: string; receipt_header: string; receipt_footer: string }>({ pharmacy_name: "My Pharmacy", phone: "", address: "", receipt_header: "", receipt_footer: "" });
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
   const loadProducts = useCallback(async () => {
@@ -289,10 +290,11 @@ function PointOfSale() {
     try {
       const [page, settings] = await Promise.all([
         apiRequest<Page<Product>>("products/?page_size=100&active=true"),
-        apiRequest<{ default_currency: "USD" | "KHR" }>("settings/pharmacy/"),
+        apiRequest<{ default_currency: "USD" | "KHR"; pharmacy_name: string; phone: string; address: string; receipt_header: string; receipt_footer: string }>("settings/pharmacy/"),
       ]);
       setProducts(page.results);
       setCurrency(settings.default_currency);
+      setReceiptSettings(settings);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load products.");
     } finally { setLoading(false); }
@@ -350,9 +352,10 @@ function PointOfSale() {
   };
 
   if (receipt) return <section className="mx-auto max-w-xl rounded-xl border border-line bg-white p-6">
-    <div className="text-center"><div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-800"><Check size={22}/></div><h1 className="mt-3 text-xl font-semibold">Sale completed</h1><p className="mt-1 text-sm text-muted">Receipt {receipt.receipt_number}</p></div>
+    <div className="text-center"><div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-800"><Check size={22}/></div><p className="mt-3 text-sm font-semibold">{receiptSettings.pharmacy_name}</p>{receiptSettings.address && <p className="mt-1 text-xs text-muted">{receiptSettings.address}</p>}{receiptSettings.phone && <p className="text-xs text-muted">{receiptSettings.phone}</p>}{receiptSettings.receipt_header && <p className="mt-2 text-xs text-muted">{receiptSettings.receipt_header}</p>}<h1 className="mt-3 text-xl font-semibold">Sale completed</h1><p className="mt-1 text-sm text-muted">Receipt {receipt.receipt_number}</p></div>
     <div className="my-5 divide-y divide-line border-y border-line">{receipt.items.map((item,i)=><div key={i} className="flex justify-between gap-4 py-3 text-sm"><div><p className="font-medium">{item.product_name}</p><p className="text-xs text-muted">{item.quantity} × {money(item.unit_price,receipt.currency)}</p></div><span>{money(item.line_total,receipt.currency)}</span></div>)}</div>
     <div className="space-y-2 text-sm"><div className="flex justify-between"><span className="text-muted">Total</span><strong>{money(receipt.total,receipt.currency)}</strong></div><div className="flex justify-between"><span className="text-muted">Paid</span><span>{money(receipt.amount_paid,receipt.currency)}</span></div><div className="flex justify-between"><span className="text-muted">Change</span><strong>{money(receipt.change_amount,receipt.currency)}</strong></div><div className="flex justify-between"><span className="text-muted">Payment</span><span className="capitalize">{receipt.payment_method.replace("_"," ")}</span></div></div>
+    {receiptSettings.receipt_footer && <p className="mt-5 border-t border-dashed border-line pt-3 text-center text-xs text-muted">{receiptSettings.receipt_footer}</p>}
     <div className="mt-6 flex gap-2"><button onClick={() => window.print()} className="h-10 flex-1 rounded-lg border border-line text-sm">Print receipt</button><button onClick={() => setReceipt(null)} className="h-10 flex-1 rounded-lg bg-brand-700 text-sm font-medium text-white">New sale</button></div>
   </section>;
 
