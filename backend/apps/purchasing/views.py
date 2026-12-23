@@ -68,7 +68,7 @@ class PurchaseViewSet(viewsets.ReadOnlyModelViewSet):
                 ).order_by("id")
             )
             by_id = {product.id: product for product in products}
-            if len(by_id) != len(data["items"]):
+            if len(by_id) != len({line["product_id"] for line in data["items"]}):
                 raise ValidationError({"items": "One or more products do not exist or are inactive."})
 
             reference = f"PUR-{timezone.now():%Y%m%d}-{uuid.uuid4().hex[:8].upper()}"
