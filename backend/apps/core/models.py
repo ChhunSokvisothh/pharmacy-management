@@ -7,7 +7,7 @@ class PharmacySettings(models.Model):
 
     LANGUAGE_CHOICES = [("en", "English"), ("km", "Khmer")]
 
-    pharmacy_name = models.CharField(max_length=180, default="My Pharmacy")
+    pharmacy_name = models.CharField(max_length=180, default="Clément AOSOT Pharmacy")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     address = models.TextField(blank=True)
