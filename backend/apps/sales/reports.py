@@ -63,8 +63,15 @@ class ReportsOverviewView(APIView):
             SaleItem.objects.filter(sale__in=sales)
             .values("product_name", "sale__currency")
             .annotate(quantity=Sum("quantity"), revenue=Sum("line_total"))
-            .order_by("-revenue")[:10]
+            .order_by("sale__currency", "-revenue")
         )
+
+        top_by_currency = {"USD": 0, "KHR": 0}
+        top_products = [
+            row for row in top_products
+            if top_by_currency.__setitem__(row["sale__currency"], top_by_currency[row["sale__currency"]] + 1) is None
+            and top_by_currency[row["sale__currency"]] <= 10
+        ]
 
         purchases = Purchase.objects.filter(received_at__date__gte=start, received_at__date__lte=end)
         purchase_rows = list(purchases.values("subtotal", "exchange_rate_to_usd"))
