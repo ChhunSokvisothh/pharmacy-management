@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
             name="PharmacySettings",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
-                ("pharmacy_name", models.CharField(default="My Pharmacy", max_length=180)),
+                ("pharmacy_name", models.CharField(default="Clément AOSOT Pharmacy", max_length=180)),
                 ("phone", models.CharField(blank=True, max_length=40)),
                 ("email", models.EmailField(blank=True, max_length=254)),
                 ("address", models.TextField(blank=True)),
