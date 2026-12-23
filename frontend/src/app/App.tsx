@@ -27,7 +27,7 @@ function LoginScreen({ expired, onLogin }: { expired: boolean; onLogin: (user: U
   };
   return <main className="flex min-h-dvh items-center justify-center px-4 py-10">
     <form onSubmit={submit} className="panel w-full max-w-sm space-y-4 p-6">
-      <div className="flex items-center gap-3"><Store size={24} className="text-brand-700" /><h1 className="text-xl font-semibold">Sign in</h1></div>
+      <div className="flex flex-col items-center text-center"><img src="/assets/clement-aosot-pharmacy.webp" alt="Clément AOSOT Pharmacy" className="mb-3 h-44 w-44 rounded-xl object-contain" /><h1 className="text-lg font-semibold tracking-wide text-ink">CLÉMENT AOSOT PHARMACY</h1><p className="mt-1 text-sm text-muted">Pharmacy management</p></div>
       {expired && !error && <Alert>Your session ended. Sign in again to continue.</Alert>}
       {error && <Alert>{error}</Alert>}
       <Field label="Username"><input className="input" autoComplete="username" autoCapitalize="none" required value={username} onChange={e => setUsername(e.target.value)} /></Field>
@@ -70,6 +70,10 @@ export default function App() {
 
   return <div className="min-h-dvh md:pl-24 xl:pl-56">
     <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-24 md:flex-col md:gap-1 md:border-r md:border-t-0 md:p-2 xl:w-56 xl:p-3">
+      <div className="hidden items-center gap-3 border-b border-line px-2 pb-4 pt-2 md:flex xl:px-1">
+        <img src="/assets/clement-aosot-pharmacy.webp" alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover object-[center_30%]" />
+        <div className="hidden min-w-0 xl:block"><p className="truncate text-[11px] font-bold tracking-wide text-ink">CLÉMENT AOSOT</p><p className="text-[10px] tracking-[0.16em] text-brand-700">PHARMACY</p></div>
+      </div>
       {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"}
         className={({ isActive }) => `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] md:flex-none md:text-xs xl:min-h-11 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-sm ${isActive ? "bg-brand-50 font-semibold text-brand-800" : "text-muted hover:bg-canvas"}`}>
         <Icon size={20} />{label}
