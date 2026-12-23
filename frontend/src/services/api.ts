@@ -44,6 +44,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   });
   const contentType = response.headers.get("content-type") ?? "";
   const payload = contentType.includes("application/json") ? await response.json() : await response.text();
+  if (typeof payload === "object" && payload !== null && "csrfToken" in payload) {
+    csrfToken = String((payload as { csrfToken: unknown }).csrfToken);
+  }
   if (!response.ok) {
     const message = typeof payload === "object" && payload !== null && "detail" in payload
       ? String((payload as { detail: unknown }).detail)
