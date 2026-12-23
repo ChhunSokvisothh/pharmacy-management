@@ -19,7 +19,7 @@ class PharmacySettings(models.Model):
         validators=[MinValueValidator(1)],
         help_text="Number of Cambodian riel per US dollar.",
     )
-    khr_rounding_increment = models.PositiveIntegerField(default=100)
+    khr_rounding_increment = models.PositiveSmallIntegerField(choices=[(1, "1"), (10, "10"), (100, "100"), (500, "500"), (1000, "1000")], default=100)
     low_stock_default = models.DecimalField(
         max_digits=12, decimal_places=2, default=5, validators=[MinValueValidator(0)]
     )
