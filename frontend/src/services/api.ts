@@ -58,3 +58,29 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 export type HealthResponse = { status: "ok" };
 export function getApiHealth() { return apiRequest<HealthResponse>("health/"); }
+
+export async function apiDownload(path: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/${path.replace(/^\\//, "")}`, {
+    credentials: "include",
+    headers: { Accept: "text/csv" },
+  });
+  if (!response.ok) {
+    const contentType = response.headers.get("content-type") ?? "";
+    const payload = contentType.includes("application/json") ? await response.json() : await response.text();
+    const message = typeof payload === "object" && payload !== null && "detail" in payload
+      ? String((payload as { detail: unknown }).detail)
+      : `Export failed with status ${response.status}`;
+    throw new ApiError(message, response.status, payload);
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "sales-export.csv";
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
