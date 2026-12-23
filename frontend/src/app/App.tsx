@@ -83,9 +83,9 @@ function Overview({ onNavigate }: { onNavigate: (section: Section) => void }) {
   );
 }
 
-const emptyProduct = (): ProductPayload => ({
+const emptyProduct = (defaultLowStock = "5"): ProductPayload => ({
   category: null, barcode: "", name: "", generic_name: "", description: "",
-  unit: "piece", stock_quantity: "0", low_stock_threshold: "5",
+  unit: "piece", stock_quantity: "0", low_stock_threshold: defaultLowStock,
   average_cost_usd: "0", track_expiry: true, is_active: true,
   prices: [{ currency: "USD", selling_price: "0" }, { currency: "KHR", selling_price: "0" }],
 });
@@ -102,6 +102,7 @@ function Inventory() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<ProductPayload>(emptyProduct());
+  const [defaultLowStock, setDefaultLowStock] = useState("5");
   const [categoryName, setCategoryName] = useState("");
   const [categoryOpen, setCategoryOpen] = useState(false);
 
@@ -109,10 +110,12 @@ function Inventory() {
     setLoading(true);
     setError("");
     try {
-      const [productPage, categoryPage] = await Promise.all([
+      const [productPage, categoryPage, settings] = await Promise.all([
         apiRequest<Page<Product>>("products/?page_size=100"),
         apiRequest<Page<Category>>("categories/?page_size=100"),
+        apiRequest<{ low_stock_default: string }>("settings/pharmacy/"),
       ]);
+      setDefaultLowStock(settings.low_stock_default);
       setProducts(productPage.results);
       setCategories(categoryPage.results);
     } catch (err) {
@@ -126,7 +129,7 @@ function Inventory() {
 
   const openNew = () => {
     setEditing(null);
-    setForm(emptyProduct());
+    setForm(emptyProduct(defaultLowStock));
     setEditorOpen(true);
     setError("");
   };
@@ -284,8 +287,12 @@ function PointOfSale() {
   const loadProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const page = await apiRequest<Page<Product>>("products/?page_size=100&active=true");
+      const [page, settings] = await Promise.all([
+        apiRequest<Page<Product>>("products/?page_size=100&active=true"),
+        apiRequest<{ default_currency: "USD" | "KHR" }>("settings/pharmacy/"),
+      ]);
       setProducts(page.results);
+      setCurrency(settings.default_currency);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load products.");
     } finally { setLoading(false); }
