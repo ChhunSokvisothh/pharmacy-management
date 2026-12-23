@@ -1,7 +1,8 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import {
-  Activity, ArrowDownToLine, BarChart3, ChevronDown, CircleHelp,
-  ClipboardList, Languages, LayoutDashboard, Menu, Package, Plus,
+  ArrowDownToLine, BarChart3, ChevronDown, CircleHelp,
+  Languages, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingCart, Store, X, Pencil, RefreshCw,
   AlertCircle, Check, Tag,
 } from "lucide-react";
@@ -41,7 +42,7 @@ function Overview({ onNavigate }: { onNavigate: (section: Section) => void }) {
     <div className="space-y-7">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm text-muted">Tuesday, December 23, 2026</p>
+          <p className="text-sm text-muted">{new Intl.DateTimeFormat("en", { weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(new Date())}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Overview</h1>
           <p className="mt-1 text-sm text-muted">A quick look at your pharmacy activity.</p>
         </div>
@@ -162,8 +163,7 @@ function Inventory() {
     }
   };
 
-  const createCategory = async (event: FormEvent) => {
-    event.preventDefault();
+  const createCategory = async () => {
     if (!categoryName.trim()) return;
     try {
       const category = await apiRequest<Category>("categories/", { method: "POST", body: { name: categoryName.trim() } });
@@ -241,7 +241,7 @@ function Inventory() {
             <label><span className="mb-1.5 block text-xs font-medium text-ink">Barcode</span><input value={form.barcode} onChange={e => setForm(f => ({...f, barcode:e.target.value}))} className="h-10 w-full rounded-lg border-line text-sm" /></label>
             <label><span className="mb-1.5 block text-xs font-medium text-ink">Category</span><div className="flex gap-2"><select value={form.category ?? ""} onChange={e => setForm(f => ({...f, category:e.target.value || null}))} className="h-10 min-w-0 flex-1 rounded-lg border-line text-sm"><option value="">Uncategorised</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button type="button" onClick={() => setCategoryOpen(v => !v)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:bg-canvas" title="Add category"><Tag size={16} /></button></div></label>
             <label><span className="mb-1.5 block text-xs font-medium text-ink">Unit</span><select value={form.unit} onChange={e => setForm(f => ({...f, unit:e.target.value}))} className="h-10 w-full rounded-lg border-line text-sm">{["piece","box","bottle","pack","strip","tube","other"].map(u => <option key={u} value={u}>{u[0].toUpperCase()+u.slice(1)}</option>)}</select></label>
-            {categoryOpen && <form onSubmit={createCategory} className="sm:col-span-2 flex gap-2"><input autoFocus value={categoryName} onChange={e => setCategoryName(e.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border-line text-sm" placeholder="New category name" /><button type="submit" className="rounded-lg bg-brand-700 px-3 text-xs font-medium text-white">Create category</button></form>}
+            {categoryOpen && <div className="sm:col-span-2 flex gap-2"><input autoFocus value={categoryName} onChange={e => setCategoryName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void createCategory(); } }} className="h-10 min-w-0 flex-1 rounded-lg border-line text-sm" placeholder="New category name" /><button type="button" onClick={() => void createCategory()} className="rounded-lg bg-brand-700 px-3 text-xs font-medium text-white">Create category</button></div>}
             <label><span className="mb-1.5 block text-xs font-medium text-ink">Opening stock quantity</span><input type="number" min="0" step="0.01" value={form.stock_quantity} onChange={e => setForm(f => ({...f, stock_quantity:e.target.value}))} className="h-10 w-full rounded-lg border-line text-sm" /></label>
             <label><span className="mb-1.5 block text-xs font-medium text-ink">Low stock alert at</span><input type="number" min="0" step="0.01" value={form.low_stock_threshold} onChange={e => setForm(f => ({...f, low_stock_threshold:e.target.value}))} className="h-10 w-full rounded-lg border-line text-sm" /></label>
             <label><span className="mb-1.5 block text-xs font-medium text-ink">Unit cost (USD)</span><input type="number" min="0" step="0.0001" value={form.average_cost_usd} onChange={e => setForm(f => ({...f, average_cost_usd:e.target.value}))} className="h-10 w-full rounded-lg border-line text-sm" /></label>
