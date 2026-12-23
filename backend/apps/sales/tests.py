@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.catalog.models import Product, ProductPrice
@@ -70,3 +71,22 @@ class CheckoutTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_reports_use_completed_sales_and_keep_currency_totals_separate(self):
+        self.checkout()
+        day = timezone.localdate().isoformat()
+        response = self.client.get(f"/api/v1/reports/overview/?start_date={day}&end_date={day}")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["sales"]["transactions"], 1)
+        self.assertEqual(response.data["sales"]["by_currency"][0]["currency"], "USD")
+        self.assertEqual(response.data["sales"]["by_currency"][0]["total"], "1.00")
+        self.assertEqual(response.data["payment_methods"][0]["currency"], "USD")
+        self.assertEqual(response.data["top_products"][0]["product_name"], "Paracetamol 500mg")
+
+    def test_sales_csv_export_returns_csv(self):
+        self.checkout()
+        day = timezone.localdate().isoformat()
+        response = self.client.get(f"/api/v1/reports/sales.csv?start_date={day}&end_date={day}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/csv", response["Content-Type"])
+        self.assertIn(b"Paracetamol 500mg", response.content)
