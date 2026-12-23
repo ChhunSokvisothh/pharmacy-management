@@ -19,7 +19,7 @@ export default function Overview({ user }: { user: User }) {
   const error = products.error ?? report.error ?? settings.error;
 
   return <div className="space-y-6">
-    <PageHeader title="Today" note={new Intl.DateTimeFormat("en", { dateStyle: "full", timeZone: "Asia/Phnom_Penh" }).format(new Date())}>
+    <PageHeader title={`${greeting}, Clement`} note={`Welcome to Clément AOSOT Pharmacy · ${new Intl.DateTimeFormat("en", { dateStyle: "full", timeZone: "Asia/Phnom_Penh" }).format(new Date())}`}>
       <Link to="/pos" className="btn-primary"><Plus size={18} />New sale</Link>
     </PageHeader>
     {error && <Alert>{errorMessage(error)}</Alert>}
