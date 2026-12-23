@@ -399,7 +399,41 @@ function sectionFromPath(pathname: string): Section {
   return match?.[0] ?? "Overview";
 }
 
-export default function App() {
+type AuthUser = { id: number; username: string; display_name: string; is_staff: boolean; is_superuser: boolean; groups: string[] };
+
+function LoginScreen({ onLogin }: { onLogin: (user: AuthUser) => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const user = await apiRequest<AuthUser>("auth/login/", { method: "POST", body: { username, password } });
+      onLogin(user);
+    } catch (err) {
+      setError(err instanceof ApiError && typeof err.payload === "object" && err.payload !== null && "detail" in err.payload
+        ? String((err.payload as {detail: unknown}).detail)
+        : err instanceof Error ? err.message : "Unable to sign in.");
+    } finally { setBusy(false); }
+  };
+  return <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
+    <div className="w-full max-w-sm">
+      <div className="mb-8 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-700 text-white"><Store size={20}/></div><div><p className="text-base font-semibold text-ink">Pharmacy</p><p className="text-xs text-muted">Management system</p></div></div>
+      <form onSubmit={submit} className="rounded-xl border border-line bg-white p-6 shadow-sm">
+        <h1 className="text-xl font-semibold tracking-tight text-ink">Sign in</h1>
+        <p className="mt-1 text-sm text-muted">Enter your account details to continue.</p>
+        {error && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+        <label className="mt-6 block text-sm font-medium text-ink">Username<input autoComplete="username" autoFocus required value={username} onChange={e=>setUsername(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border-line text-sm focus:border-brand-600 focus:ring-brand-600"/></label>
+        <label className="mt-4 block text-sm font-medium text-ink">Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border-line text-sm focus:border-brand-600 focus:ring-brand-600"/></label>
+        <button disabled={busy} className="mt-6 h-11 w-full rounded-lg bg-brand-700 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60">{busy ? "Signing in…" : "Sign in"}</button>
+        <p className="mt-4 text-center text-xs text-muted">Your session stays signed in on this device.</p>
+      </form>
+    </div>
+  </main>;
+}
+
+export default function App() {\n  const [authUser, setAuthUser] = useState<AuthUser | null>(null);\n  const [authLoading, setAuthLoading] = useState(true);\n  const [authError, setAuthError] = useState("");\n  useEffect(() => {\n    apiRequest<AuthUser>("auth/session/").then(setAuthUser).catch(() => setAuthUser(null)).finally(() => setAuthLoading(false));\n  }, []);\n  const signOut = async () => {\n    try { await apiRequest<void>("auth/session/", { method: "DELETE" }); }\n    finally { setAuthUser(null); setActive("Overview"); window.history.replaceState({}, "", "/"); }\n  };
   const [active, setActive] = useState<Section>(() => sectionFromPath(window.location.pathname));
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -425,7 +459,7 @@ export default function App() {
       <div className="lg:pl-60">
         <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur sm:px-7">
           <div className="flex items-center gap-3"><button className="rounded-lg p-2 text-muted hover:bg-canvas lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="lg:hidden"><p className="text-sm font-semibold">Pharmacy</p><p className="text-[11px] text-muted">Management</p></div><div className="relative hidden md:block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input className="h-9 w-64 rounded-lg border-line bg-canvas pl-9 text-sm placeholder:text-muted focus:border-brand-600 focus:ring-brand-600" placeholder="Search anything..." /></div></div>
-          <div className="flex items-center gap-2"><button className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-muted hover:bg-canvas" aria-label="Language"><Languages size={16} /><span className="hidden sm:inline">EN</span><ChevronDown size={14} /></button><div className="hidden h-8 w-px bg-line sm:block" /><button className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-800">PH</span><span className="hidden sm:block"><span className="block text-xs font-medium">Pharmacy Admin</span><span className="block text-[11px] text-muted">Local development</span></span></button></div>
+          <div className="flex items-center gap-2"><button className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-muted hover:bg-canvas" aria-label="Language"><Languages size={16} /><span className="hidden sm:inline">EN</span><ChevronDown size={14} /></button><div className="hidden h-8 w-px bg-line sm:block" /><div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-800">{authUser.display_name.slice(0,2).toUpperCase()}</div><div className="hidden sm:block"><p className="text-xs font-medium">{authUser.display_name}</p><p className="text-[11px] text-muted">{authUser.is_superuser ? "Administrator" : authUser.groups.join(", ") || "Staff"}</p></div><button onClick={() => void signOut()} className="ml-1 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted hover:bg-canvas">Sign out</button></div></div>
         </header>
         <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9">{active==="Overview" ? <Overview onNavigate={navigate} /> : active==="Inventory" ? <Inventory /> : active==="Point of sale" ? <PointOfSale /> : active==="Purchases" ? <Purchases /> : <EmptySection section={active} />}</main>
       </div>
