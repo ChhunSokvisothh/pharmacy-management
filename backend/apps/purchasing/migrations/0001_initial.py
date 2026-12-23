@@ -1,6 +1,7 @@
 import uuid
 from django.db import migrations, models
 import django.db.models.deletion
+import django.core.validators
 
 
 class Migration(migrations.Migration):
@@ -46,8 +47,8 @@ class Migration(migrations.Migration):
             name="PurchaseItem",
             fields=[
                 ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ("quantity", models.DecimalField(decimal_places=2, max_digits=12)),
-                ("unit_cost", models.DecimalField(decimal_places=4, max_digits=14)),
+                ("quantity", models.DecimalField(decimal_places=2, max_digits=12, validators=[django.core.validators.MinValueValidator(0.01)])),
+                ("unit_cost", models.DecimalField(decimal_places=4, max_digits=14, validators=[django.core.validators.MinValueValidator(0)])),
                 ("line_total", models.DecimalField(decimal_places=2, max_digits=16)),
                 ("expiry_date", models.DateField(blank=True, null=True)),
                 ("batch_number", models.CharField(blank=True, max_length=100)),
