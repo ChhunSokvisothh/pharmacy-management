@@ -1,9 +1,6 @@
-from django.conf import settings
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, IsAuthenticated
 
 
-class AuthenticatedOrLocalDevelopment(BasePermission):
-    """Allow unauthenticated CRUD only in DEBUG; production requires login."""
-
-    def has_permission(self, request, view):
-        return bool(settings.DEBUG or (request.user and request.user.is_authenticated))
+class AuthenticatedOrLocalDevelopment(IsAuthenticated):
+    """Deprecated compatibility alias. Authentication is always required."""
+    pass
