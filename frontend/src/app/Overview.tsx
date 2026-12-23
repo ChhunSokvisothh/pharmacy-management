@@ -1,19 +1,22 @@
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { businessDate, canManage, isLow, money, quantity, useProducts, useReport } from "../lib/data";
+import { businessDate, canManage, isLow, money, quantity, useProducts, useReport, useSettings } from "../lib/data";
 import type { User } from "../lib/data";
 import { errorMessage } from "../services/api";
 import { Alert, EmptyRow, PageHeader } from "../components/ui";
 
 export default function Overview({ user }: { user: User }) {
   const today = businessDate();
+  const settings = useSettings();
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Phnom_Penh" }).format(new Date()));
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const manager = canManage(user);
   const report = useReport(today, today, manager);
   const products = useProducts();
   const low = (products.data ?? []).filter(p => p.is_active && isLow(p))
     .sort((a, b) => Number(a.stock_quantity) - Number(b.stock_quantity));
   const data = report.data;
-  const error = products.error ?? report.error;
+  const error = products.error ?? report.error ?? settings.error;
 
   return <div className="space-y-6">
     <PageHeader title="Today" note={new Intl.DateTimeFormat("en", { dateStyle: "full", timeZone: "Asia/Phnom_Penh" }).format(new Date())}>
