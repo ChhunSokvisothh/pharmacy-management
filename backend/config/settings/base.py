@@ -100,5 +100,6 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 30,
 }
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if origin.strip()]
+CORS_ALLOW_CREDENTIALS = True
 
 SPECTACULAR_SETTINGS = {"TITLE": "Pharmacy Management API", "VERSION": "1.0.0"}
